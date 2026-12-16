@@ -135,13 +135,30 @@ export async function handleRequest(req,res){
   } catch(err) {if(err instanceof InventoryError)return send(err.status,{error:err.message});send(500,{error:'Dashboard request failed'})}
 }
 if(import.meta.main){
-  const server=http.createServer(handleRequest), port=Number(process.env.PORT || 8080), host=process.env.HOST || '127.0.0.1'
-  // HOST=:: serves IPv6 and IPv4 together. A host without IPv6 falls back to IPv4 instead of failing to start.
-  server.once('error',err=>{
-    if(host!=='::' || !['EAFNOSUPPORT','EADDRNOTAVAIL'].includes(err.code)) throw err
-    server.listen(port,'0.0.0.0')
-  })
-  server.listen(port,host,()=>console.log('Listening on port '+server.address().port))
+  // HOST takes one address or several separated by commas, such as 192.168.1.50,fd00::50.
+  const hosts=[...new Set((process.env.HOST || '127.0.0.1').split(',').map(h=>h.trim().replace(/^\[(.*)\]$/,'$1')).filter(Boolean))]
+  const servers=[]
+  let port=Number(process.env.PORT || 8080)
+  for(const host of hosts) {
+    const server=http.createServer(handleRequest)
+    await new Promise((resolve,reject)=>{
+      server.once('error',err=>{
+        // HOST=:: serves IPv6 and IPv4 together. A host without IPv6 falls back to IPv4 instead of failing to start.
+        if(host!=='::' || !['EAFNOSUPPORT','EADDRNOTAVAIL'].includes(err.code)) return reject(Error('Cannot listen on '+host+': '+err.message))
+        server.once('error',reject)
+        server.listen(port,'0.0.0.0')
+      })
+      server.once('listening',resolve)
+      server.listen(port,host)
+    })
+    // With PORT=0 every address shares the port the first one was given.
+    port=server.address().port
+    servers.push(server)
+    console.log('Listening on port '+port+' at '+server.address().address)
+  }
   // Node ignores SIGTERM by default when it runs as PID 1 in a container.
-  for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>{server.close(()=>process.exit(0));server.closeAllConnections()})
+  for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>{
+    let open=servers.length
+    for(const server of servers) {server.close(()=>{if(!--open) process.exit(0)});server.closeAllConnections()}
+  })
 }

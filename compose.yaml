@@ -5,6 +5,10 @@ services:
       - target: 8080
         published: "${RELAY_DESK_PORT:-8080}"
         host_ip: "${RELAY_DESK_BIND_IP:-127.0.0.1}"
+      # A second address, normally IPv6. Left unset it repeats the entry above, which Compose merges into one.
+      - target: 8080
+        published: "${RELAY_DESK_PORT:-8080}"
+        host_ip: "${RELAY_DESK_BIND_IPV6:-${RELAY_DESK_BIND_IP:-127.0.0.1}}"
     volumes:
       - ./config/repeaters.json:/app/config/repeaters.json:ro
       - fleet-data:/app/data

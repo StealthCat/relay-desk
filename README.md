@@ -33,7 +33,7 @@ Start the service, or apply changes after a `git pull`, with:
 docker compose up -d --build
 ```
 
-`RELAY_DESK_BIND_IP` also accepts an IPv6 address such as `::1` or `fd00::50`, opened as **http://[fd00::50]:8080**.
+To publish on an IPv4 and an IPv6 address together, also set `RELAY_DESK_BIND_IPV6`, for example `RELAY_DESK_BIND_IPV6=fd00::50`, and open **http://[fd00::50]:8080**. Either variable accepts an address of either family.
 
 Open **http://192.168.1.50:8080** for that example. With the default settings, open **http://127.0.0.1:8080**. The dashboard answers to IP addresses and `localhost`. To open it by a host name such as `relay.home.arpa`, list that name in `RELAY_DESK_HOSTNAMES` (comma-separated). Other names are refused, which protects the fleet controls and readings from DNS-rebinding pages. The local `.env` is ignored by Git. An empty inventory opens a blank dashboard. Choose **Manage repeaters** to add the first station. Requires Docker with Compose 2.24 or newer for the optional environment file.
 
@@ -57,7 +57,7 @@ The dashboard listens on IPv6 and IPv4 in the container, and both repeater URLs 
 
 Docker's default network gives the container no IPv6 address, so it cannot reach IPv6-only stations. To enable it, set `RELAY_DESK_IPV6=true` in `.env` and recreate the network with `docker compose down` followed by `docker compose up -d`. This needs IPv6 on the Docker host and Docker Engine 27 or newer. Stations with host names that resolve to both families need no change.
 
-For native installs, `HOST=::` listens on both families.
+For native installs, `HOST` takes one address or several separated by commas, such as `HOST=192.168.1.50,fd00::50`. `HOST=::` listens on every address of both families.
 
 ## Manage repeaters in the browser
 
@@ -143,6 +143,6 @@ The visible page refreshes every 30 seconds. Identical reads share a 15-second c
 
 ## Local development
 
-Run `node server.mjs` from this directory with Node 24.2 or newer. It listens on loopback port 8080. Override with `PORT`, `HOST`, `OPENHOP_CONFIG` or `RELAY_DESK_HOSTNAMES`. For native development with a token file, run `node --env-file=.env server.mjs`. Run the tests with `node --test`.
+Run `node server.mjs` from this directory with Node 24.2 or newer. It listens on loopback port 8080. Override with `PORT`, `HOST` (one or more comma-separated addresses), `OPENHOP_CONFIG` or `RELAY_DESK_HOSTNAMES`. For native development with a token file, run `node --env-file=.env server.mjs`. Run the tests with `node --test`.
 
 API references: [Repeater OpenAPI](https://github.com/openhop-dev/openhop_repeater/blob/main/repeater/web/openapi.yaml), [sensors](https://docs.openhop.dev/projects/openhop-repeater/sensors/), [plugin API authentication](https://docs.openhop.dev/projects/openhop-repeater/plugin-administration/).
