@@ -205,7 +205,7 @@ async function refresh(reset=false){
   const paths=pagesOf(node)[page]
   try{
     const results=await Promise.all(paths.map(async p=>{
-      const r=await fetch('/api/reading?'+new URLSearchParams({node:node.id,path:p}));if(!r.ok)throw Error('Dashboard unavailable');return r.json()
+      const r=await fetch('api/reading?'+new URLSearchParams({node:node.id,path:p}));if(!r.ok)throw Error('Dashboard unavailable');return r.json()
     }))
     if(id!==epoch)return
     render(paths,results)
@@ -227,7 +227,7 @@ async function showFleet(id,selected){
       button.onclick=()=>{$('node').value=n.id;select()}
       line.append(button,state);card.append(line)
       try{
-        const r=n.id===node.id?selected:await (await fetch('/api/reading?'+new URLSearchParams({node:n.id,path:'stats'}))).json()
+        const r=n.id===node.id?selected:await (await fetch('api/reading?'+new URLSearchParams({node:n.id,path:'stats'}))).json()
         state.textContent=(r.ok?'Reachable':r.error)+' · '+time(r.time)
       }catch{state.textContent='Dashboard unavailable'}
     }))
@@ -283,7 +283,7 @@ function renderManager(){
   for(const n of fleet.nodes){
     const item=el('div',null,'row'),remove=el('button','Remove')
     remove.type='button';remove.setAttribute('aria-label','Remove '+n.name)
-    remove.onclick=()=>{if(window.confirm('Remove '+n.name+' from Relay Desk?')) changeFleet('DELETE','/api/repeaters/'+n.id)}
+    remove.onclick=()=>{if(window.confirm('Remove '+n.name+' from Relay Desk?')) changeFleet('DELETE','api/repeaters/'+n.id)}
     item.append(el('span',n.name+(isMesh(n)?' · meshtasticd':'')),remove);list.append(item)
   }
   if(!list.children.length)list.append(el('p','No repeaters configured.','muted'))
@@ -314,7 +314,7 @@ async function changeFleet(method,url,body){
 }
 async function init(){
   try{
-    fleet=await (await fetch('/api/fleet')).json()
+    fleet=await (await fetch('api/fleet')).json()
     $('manage').onclick=()=>{renderManager();$('manager-status').textContent='';$('manager').showModal()}
     $('empty-manage').onclick=$('manage').onclick
     $('dismiss').onclick=()=>$('manager').close()
@@ -322,7 +322,7 @@ async function init(){
     $('add-form').onsubmit=e=>{
       e.preventDefault()
       const mesh=$('repeater-kind').value==='meshtasticd'
-      changeFleet('POST','/api/repeaters',{name:$('repeater-name').value,type:$('repeater-kind').value,url:$('repeater-url').value,apiKey:mesh?'':$('repeater-token').value})
+      changeFleet('POST','api/repeaters',{name:$('repeater-name').value,type:$('repeater-kind').value,url:$('repeater-url').value,apiKey:mesh?'':$('repeater-token').value})
     }
     $('repeater-kind').onchange=showKind
     $('add-form').addEventListener('reset',()=>setTimeout(showKind))

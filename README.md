@@ -37,6 +37,20 @@ docker compose up -d --build
 
 Open **http://192.168.1.50:8080** for that example. With the default settings, open **http://127.0.0.1:8080**. The dashboard answers to IP addresses and `localhost`. To open it by a host name such as `relay.home.arpa`, list that name in `RELAY_DESK_HOSTNAMES` (comma-separated). Other names are refused, which protects the fleet controls and readings from DNS-rebinding pages. The local `.env` is ignored by Git. An empty inventory opens a blank dashboard. Choose **Manage repeaters** to add the first station. Requires Docker with Compose 2.24 or newer for the optional environment file.
 
+## Behind a reverse proxy
+
+The page loads its scripts, styles and API with relative URLs, so it works at the root of a host name or under a path prefix such as `https://example.org/relay/`. For a path prefix, the proxy must remove the prefix before forwarding, and the dashboard must be opened with the trailing slash. Redirect `/relay` to `/relay/`. Preserve the original Host header and list the public host name in `RELAY_DESK_HOSTNAMES`.
+
+Example for nginx:
+
+```nginx
+location = /relay { return 301 /relay/; }
+location /relay/ {
+    proxy_pass http://127.0.0.1:8080/;
+    proxy_set_header Host $http_host;
+}
+```
+
 ## IPv6
 
 The dashboard listens on IPv6 and IPv4 in the container, and both repeater URLs and meshtasticd addresses can be IPv6. Write a repeater URL with brackets, as in `http://[fd00::50]:8000`. A meshtasticd address may be `fd00::60` (port 4403) or `[fd00::60]:4403`. Link-local addresses with a zone, such as `fe80::1%eth0`, are not supported. Use a global or unique local address.
