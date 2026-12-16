@@ -223,12 +223,16 @@ async function showFleet(id,selected){
   for(let i=0;i<fleet.nodes.length;i+=4){
     if(id!==epoch)return
     await Promise.all(fleet.nodes.slice(i,i+4).map(async n=>{
-      const line=el('div',null,'row'),button=el('button',n.name),state=el('span','Checking…')
+      const kind=isMesh(n)?'meshtasticd':'openHop Repeater'
+      const line=el('div',null,'row fleet-row'),button=el('button',n.name),software=el('span',kind,'fleet-kind'),state=el('span','Checking…')
       button.onclick=()=>{$('node').value=n.id;select()}
-      line.append(button,state);card.append(line)
+      line.append(button,software,state);card.append(line)
       try{
         const r=n.id===node.id?selected:await (await fetch('api/reading?'+new URLSearchParams({node:n.id,path:'stats'}))).json()
         state.textContent=(r.ok?'Reachable':r.error)+' · '+time(r.time)
+        const s=r.ok?unpack(r.value)||{}:{}
+        const details=isMesh(n)?[s.version,s.role]:[s.version,s.core_version&&'core '+s.core_version,s.radio_type]
+        software.textContent=[kind,...details.filter(v=>typeof v==='string'||typeof v==='number')].join(' · ')
       }catch{state.textContent='Dashboard unavailable'}
     }))
   }
@@ -257,7 +261,7 @@ function select(){
   // Keep the selection in the address so a reload or bookmark returns to it.
   const hash=empty?'':'#'+new URLSearchParams({node:node.id,page})
   if(location.hash!==hash)history.replaceState(null,'',hash||location.pathname)
-  document.title=empty?'Relay Desk · openHop monitor':page+' · '+node.name+' · Relay Desk'
+  document.title=empty?'Relay Desk · mesh monitor':page+' · '+node.name+' · Relay Desk'
   if(empty){
     ++epoch
     busy=false

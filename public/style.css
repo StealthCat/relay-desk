@@ -103,6 +103,9 @@ h3 { margin: 9px 0 }
 .row span:first-child, small, .muted { color: var(--label) }
 .row span:last-child { text-align: right; font-family: var(--mono) }
 .row > button { overflow-wrap: break-word }
+.fleet-row { flex-wrap: wrap }
+.fleet-kind { flex: 1 1 14em; color: var(--label); font-size: 13px; overflow-wrap: break-word }
+.fleet-row span:last-child { margin-left: auto }
 .resource { margin: 9px 0; padding: 0 16px; overflow-wrap: anywhere }
 summary { cursor: pointer; padding: 12px 0; font-weight: 620 }
 .resource>summary { display: flex; align-items: baseline; gap: 10px }
