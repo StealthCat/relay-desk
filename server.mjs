@@ -3,7 +3,8 @@ import {fileURLToPath} from 'node:url'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {isIP} from 'node:net'
-import {pages, allowed, unwrap} from './catalog.mjs'
+import {pages, allowed, meshtasticPages, meshtasticAllowed, unwrap} from './catalog.mjs'
+import {openSession} from './meshtastic.mjs'
 
 const root = new URL('./', import.meta.url)
 const config = JSON.parse(await readFile(process.env.OPENHOP_CONFIG || new URL('config/repeaters.json',root),'utf8'))
@@ -18,7 +19,7 @@ function trustedHost(host) {
   return name==='localhost' || isIP(name.replace(/^\[(.*)\]$/,'$1'))!==0 || hostnames.has(name)
 }
 function fleet() {
-  return {nodes:inventory.nodes().map(({id,name})=>({id,name})),pages}
+  return {nodes:inventory.nodes().map(({id,name,kind})=>({id,name,kind:kind==='meshtastic'?kind:'openhop'})),pages,kinds:{openhop:pages,meshtastic:meshtasticPages}}
 }
 async function mutation(req,url) {
   const headers=req.headers || {}
@@ -42,11 +43,13 @@ async function mutation(req,url) {
   }
   const id=url.pathname.split('/').pop()
   await inventory.remove(id)
+  sessions.get(id)?.close()
+  sessions.delete(id)
   histories.delete(id)
   for(const key of cache.keys()) if(key.startsWith(id+'|')) cache.delete(key)
   return fleet()
 }
-const cache = new Map(), pending = new Map(), histories = new Map()
+const cache = new Map(), pending = new Map(), histories = new Map(), sessions = new Map()
 const limit = 2*1024*1024
 function redact(key,value) {
   return /password|passphrase|secret|(?:private|identity|api|transport|channel)[_-]?keys?$|token$|^psk$|^authorization$/i.test(key) ? '[redacted]' : value
@@ -72,7 +75,18 @@ async function fetchReading(node,path) {
     return {ok:false,error:cancel.signal.aborted?'Request timed out':e instanceof SyntaxError?'Invalid JSON response':'Connection failed'}
   } finally {clearTimeout(timer);cancel.abort()}
 }
+function remember(id,sample) {
+  const history=histories.get(id) || []
+  history.push(sample)
+  histories.set(id,history.slice(-120))
+}
+async function meshReading(node,path) {
+  let session=sessions.get(node.id)
+  if(!session) sessions.set(node.id,session=openSession(node.base,{onStats:sample=>remember(node.id,sample)}))
+  return {...await session.read(path),time:Date.now()}
+}
 function reading(node,path) {
+  if(node.kind==='meshtastic') return meshReading(node,path)
   const key=node.id+'|'+path, prior=cache.get(key)
   if(prior && Date.now()-prior.time<15000) return Promise.resolve(prior)
   if(pending.has(key)) return pending.get(key)
@@ -81,11 +95,10 @@ function reading(node,path) {
     if(!inventory.nodes().some(n=>n.id===node.id)) return result
     cache.set(key,result)
     if(path==='stats' && result.ok) {
-      const s=unwrap(result.value), history=histories.get(node.id) || []
+      const s=unwrap(result.value)
       const splitTx=Number.isSafeInteger(s?.sent_flood_count) && Number.isSafeInteger(s?.sent_direct_count)
         ? s.sent_flood_count+s.sent_direct_count : undefined
-      history.push({time:result.time,rx:s?.packets_received??s?.rx_count,tx:s?.packets_sent??splitTx})
-      histories.set(node.id,history.slice(-120))
+      remember(node.id,{time:result.time,rx:s?.packets_received??s?.rx_count,tx:s?.packets_sent??splitTx})
     }
     return result
   }).finally(()=>pending.delete(key))
@@ -114,7 +127,7 @@ export async function handleRequest(req,res){
     if(url.pathname==='/api/fleet') return send(200,fleet())
     if(url.pathname==='/api/reading'){
       const node=inventory.nodes().find(n=>n.id===url.searchParams.get('node')),path=url.searchParams.get('path')
-      if(!node || !allowed.has(path)) return send(404,{error:'Unknown node or resource'})
+      if(!node || !(node.kind==='meshtastic'?meshtasticAllowed:allowed).has(path)) return send(404,{error:'Unknown node or resource'})
       const result=await reading(node,path)
       return send(200,{...result,history:path==='stats'?histories.get(node.id):undefined})
     }

@@ -1,6 +1,6 @@
 # Relay Desk
 
-A read-only, self-hosted dashboard for one or more openHop **Repeater** web APIs. It runs on Node.js 24 with no npm dependencies, external fonts, JavaScript CDNs or database.
+A read-only, self-hosted dashboard for one or more openHop **Repeater** web APIs and **meshtasticd** nodes. It runs on Node.js 24 with no npm dependencies, external fonts, JavaScript CDNs or database.
 
 ## Console preview
 
@@ -37,7 +37,7 @@ Open **http://192.168.1.50:8080** for that example. With the default settings, o
 
 ## Manage repeaters in the browser
 
-Choose **Manage repeaters**, enter a display name, the repeater base URL reachable from the container, and an optional API token. Select **Add repeater** to switch to it immediately. **Remove** asks for confirmation and removes the station from this dashboard. Removing the last station clears its readings and returns to the empty dashboard.
+Choose **Manage repeaters**, enter a display name, the repeater base URL reachable from the container, and an optional API token. For a meshtasticd node, set **Type** to **meshtasticd (TCP API)** and enter its host and port instead. Select **Add repeater** to switch to it immediately. **Remove** asks for confirmation and removes the station from this dashboard. Removing the last station clears its readings and returns to the empty dashboard.
 
 Compose stores these changes in the named `fleet-data` volume. UI-entered tokens are stored server-side in a restricted-permission JSON file in that volume. Protect volume backups. Anyone with access to the dashboard can manage its fleet. The default port binding is loopback. If using an authenticated reverse proxy, preserve the original Host header and add the proxy's public host name to `RELAY_DESK_HOSTNAMES`. Native installs can set `OPENHOP_DATA` to a writable directory (default `./data` beside the server).
 
@@ -70,7 +70,34 @@ Omit `apiKeyEnv` for endpoints that permit anonymous reads. For remote connectio
 
 Compose publishes to loopback by default. Binding to a LAN address gives clients on that interface access to the dashboard and its fleet controls. The viewer has no sign-in. To view a remote installation using the default settings, forward the port with `ssh -L 8080:127.0.0.1:8080 user@docker-host`, then open the same local URL. Put authentication and TLS in front of the dashboard if sharing it.
 
-## Using the dashboard
+## meshtasticd nodes
+
+A meshtasticd node is read over the Meshtastic client API on TCP port 4403. This is the same interface the Meshtastic apps and CLI use. meshtasticd's optional web server is not needed. Add a node in the browser, or in `config/repeaters.json`:
+
+```json
+[
+  {"name":"Attic node","type":"meshtasticd","url":"192.168.1.60:4403"}
+]
+```
+
+The port defaults to 4403 when omitted. The Meshtastic client API has no authentication, so these entries take no token. Anyone who can reach port 4403 can also reconfigure the node. Keep that port on a trusted network or VPN.
+
+| Section | Available information |
+| --- | --- |
+| Overview | Uptime, packet counters and activity, node identity, noise floor, channel utilization |
+| GPS & location | The node's own position, with the same map as for repeaters |
+| Radio & RF | LoRa region, preset and settings, channel activity counters, channel names |
+| Mesh nodes | Every node in the node database with last heard time, hops, SNR, role, hardware and battery |
+| Telemetry & sensors | Device, environment and power metrics the node reports about itself |
+| System & hardware | Firmware, hardware model, firmware memory and, when the host metrics module is enabled, Linux host memory, disk and load |
+| Configuration | Device, position and LoRa settings and channel names |
+
+How this differs from a repeater:
+
+- The dashboard opens one TCP connection per node when someone views it and closes it after five minutes without a viewer. Each connection downloads the node's configuration and node database once. meshtasticd accepts a limited number of API clients, so a held connection can take a slot from an app.
+- Two messages are sent to the node: the configuration request every client must send, and a request for local statistics at most every 30 seconds while a page is open. The statistics request is addressed to the node itself and is answered locally without transmitting. Nothing is written to the node's settings and nothing is sent to the mesh.
+- Channel keys, the node's private key and admin keys are never decoded. Module settings, messages and other nodes' telemetry beyond battery level are not shown.
+
 
 Select a repeater and a section. Overview checks every configured repeater's stats endpoint and shows reachability. Packet activity uses counter differences between successful samples. The chart begins after three samples. It needs both packet counters. Changing nodes, a counter reset, and gaps longer than two minutes do not create artificial packet spikes.
 
@@ -88,7 +115,7 @@ Select a repeater and a section. Overview checks every configured repeater's sta
 
 Expand API responses to inspect nested fields, arrays, and firmware-specific values. An em dash denotes a missing value. The source count is the number of successful API reads, not a radio health score. A 401/403 indicates a credential or permission issue. A 404 means the route is unavailable at that address. A plugin manager can return 503 while the repeater is otherwise healthy.
 
-The visible page refreshes every 30 seconds. Identical reads share a 15-second cache across clients. The server keeps up to 120 recent stats samples per repeater in memory. There is no background archive. Requests to the repeater use GET only and the upstream resource list is fixed in `catalog.mjs`. Each response has a 5.5-second deadline and 2 MiB maximum size. The dashboard also masks common credential fields. Treat telemetry, configuration and GPS coordinates as private.
+The visible page refreshes every 30 seconds. Identical reads share a 15-second cache across clients. The server keeps up to 120 recent stats samples per repeater in memory. There is no background archive. Requests to a repeater use GET only and the upstream resource list is fixed in `catalog.mjs`. meshtasticd nodes are read as described above. Each response has a 5.5-second deadline and 2 MiB maximum size. The dashboard also masks common credential fields. Treat telemetry, configuration and GPS coordinates as private.
 
 ## Local development
 

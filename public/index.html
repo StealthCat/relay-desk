@@ -34,6 +34,7 @@
 </section><div id="content"></div></main></div><dialog id="manager" aria-labelledby="manager-title"><div class="dialog-head"><h2 id="manager-title">Manage repeaters</h2><button id="dismiss" type="button" aria-label="Close repeater manager">Close</button></div>
 <div id="managed-list"></div>
 <form id="add-form"><h3>Add repeater</h3><label for="repeater-name">Name</label><input id="repeater-name" maxlength="100" required autocomplete="off">
-<label for="repeater-url">Repeater base URL</label><input id="repeater-url" type="url" placeholder="http://192.168.1.50:8000" required>
-<label for="repeater-token">API token (optional)</label><input id="repeater-token" type="password" autocomplete="new-password">
+<label for="repeater-kind">Type</label><select id="repeater-kind"><option value="openhop">openHop Repeater (HTTP API)</option><option value="meshtasticd">meshtasticd (TCP API)</option></select>
+<label for="repeater-url" id="repeater-url-label">Repeater base URL</label><input id="repeater-url" type="url" placeholder="http://192.168.1.50:8000" required>
+<label for="repeater-token" id="repeater-token-label">API token (optional)</label><input id="repeater-token" type="password" autocomplete="new-password">
 <button type="submit">Add repeater</button></form><p id="manager-status" role="status"></p></dialog></body></html>

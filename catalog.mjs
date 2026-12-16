@@ -12,4 +12,15 @@ export const pages = {
   Configuration: ['config_export?include_secrets=false']
 }
 export const allowed = new Set(Object.values(pages).flat())
+// meshtasticd has no HTTP API. These names select views of the state received over its TCP stream.
+export const meshtasticPages = {
+  Overview: ['stats'],
+  'GPS & location': ['gps'],
+  'Radio & RF': ['radio'],
+  'Mesh nodes': ['nodes'],
+  'Telemetry & sensors': ['telemetry'],
+  'System & hardware': ['device'],
+  Configuration: ['config']
+}
+export const meshtasticAllowed = new Set(Object.values(meshtasticPages).flat())
 export const unwrap = value => value?.data ?? value
