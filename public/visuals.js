@@ -9,7 +9,8 @@ const instrumentViews = (() => {
     packet_type_stats:'Packet types', packet_stats:'Packet statistics', 'plugins/':'Installed plugins',
     room_stats:'Room services', 'companion/stats':'Companion service', web_frontends:'Web frontends',
     db_stats:'Database', advert_rate_limit_stats:'Advert rate limits', acl_stats:'Access control',
-    'config_export?include_secrets=false':'Repeater configuration'
+    'config_export?include_secrets=false':'Repeater configuration',
+    radio:'LoRa radio', nodes:'Mesh nodes', telemetry:'Node telemetry', device:'Node and host', config:'Node configuration'
   }
   const observations=new Map()
   const offsets=new Map()
@@ -308,7 +309,7 @@ const instrumentViews = (() => {
       const graph=source==='hardware_stats'?hardwareLoad(value):source==='noise_floor_stats'?noiseRange(value):null
       if(graph)p.append(graph)
     }
-    p.append(contents(value,{source,node:nodeId,time:sampledAt,configuration:source.startsWith('config_export')||source==='sensors_config'}))
+    p.append(contents(value,{source,node:nodeId,time:sampledAt,configuration:source.startsWith('config_export')||source==='sensors_config'||source==='config'}))
     return p
   }
   return {render}

@@ -7,6 +7,10 @@ const unpack=v=>v?.data??v
 const time=stationClock.time
 const uptime=s=>Number.isFinite(s)?Math.floor(s/86400)+'d '+Math.floor(s%86400/3600)+'h '+Math.floor(s%3600/60)+'m':'—'
 let fleet,page='Overview',node,epoch=0,busy=false,lastRefresh=0
+const isMesh=n=>n?.kind==='meshtastic'
+const pagesOf=n=>fleet.kinds?.[n?.kind]||fleet.pages
+// meshtasticd readings come from its TCP stream, so they have no /api/ route to name.
+const sourceName=path=>isMesh(node)?'meshtasticd · '+path:'/api/'+path
 function row(k,v,key=k){const r=el('div',null,'row');r.append(el('span',k),stationClock.readout(key,v)??el('span',format(v)));return r}
 function panel(title){const n=el('section',null,'panel');n.append(el('h2',title));return n}
 function tree(value,key=''){
@@ -100,8 +104,9 @@ function overview(r){
     n.append(el('span',label.toUpperCase(),'eyebrow'),display)
     m.append(n)
   }
-  const grid=el('div',null,'two'),identity=panel('Repeater identity')
-  identity.append(row('Site',s.site_name?.trim() || s.config?.node_name || node.name),row('Repeater version',s.version),row('Core version',s.core_version))
+  const grid=el('div',null,'two'),identity=panel(isMesh(node)?'Node identity':'Repeater identity')
+  if(isMesh(node))identity.append(row('Node',s.site_name?.trim() || node.name),row('Node ID',s.node_id),row('Firmware',s.version),row('Hardware',s.hardware),row('Role',s.role))
+  else identity.append(row('Site',s.site_name?.trim() || s.config?.node_name || node.name),row('Repeater version',s.version),row('Core version',s.core_version))
   grid.append(activity(r.history||[]),identity)
   const panels=[m,grid]
   const signals=Object.fromEntries(['radio_status','noise_floor_dbm','crc_error_count','forwarded_count','dropped_count','utilization_percent'].filter(k=>s[k]!=null).map(k=>[k,s[k]]))
@@ -139,7 +144,7 @@ function render(paths,results){
   if(failures.length){
     const warning=panel('Unavailable sources')
     warning.classList.add('source-warning')
-    for(const {path,result} of failures)warning.append(row('/api/'+path,result.error))
+    for(const {path,result} of failures)warning.append(row(sourceName(path),result.error))
     c.append(warning)
   }
   if(page==='Overview' && stats?.ok)c.append(...overview(stats))
@@ -168,8 +173,8 @@ function render(paths,results){
       c.append(instrumentViews.render(p,unpack(r.value),node.id,r.time))
     })
     const raw=el('section',null,'raw-sources')
-    raw.append(el('h2','API responses'))
-    paths.forEach((p,i)=>raw.append(resource('/api/'+p,results[i])))
+    raw.append(el('h2',isMesh(node)?'Decoded readings':'API responses'))
+    paths.forEach((p,i)=>raw.append(resource(sourceName(p),results[i])))
     c.append(raw)
   }
   c.querySelectorAll('details').forEach(d=>{if(opened.has(d.firstChild.textContent))d.open=true})
@@ -197,10 +202,10 @@ async function refresh(reset=false){
   if(reset)$('content').replaceChildren()
   delete $('state').dataset.health
   $('state').textContent='Reading '+node.name+'…';$('refresh').disabled=true
-  const paths=fleet.pages[page]
+  const paths=pagesOf(node)[page]
   try{
     const results=await Promise.all(paths.map(async p=>{
-      const r=await fetch('/api/reading?'+new URLSearchParams({node:node.id,path:p}));if(!r.ok)throw Error('Dashboard unavailable');return r.json()
+      const r=await fetch('api/reading?'+new URLSearchParams({node:node.id,path:p}));if(!r.ok)throw Error('Dashboard unavailable');return r.json()
     }))
     if(id!==epoch)return
     render(paths,results)
@@ -222,7 +227,7 @@ async function showFleet(id,selected){
       button.onclick=()=>{$('node').value=n.id;select()}
       line.append(button,state);card.append(line)
       try{
-        const r=n.id===node.id?selected:await (await fetch('/api/reading?'+new URLSearchParams({node:n.id,path:'stats'}))).json()
+        const r=n.id===node.id?selected:await (await fetch('api/reading?'+new URLSearchParams({node:n.id,path:'stats'}))).json()
         state.textContent=(r.ok?'Reachable':r.error)+' · '+time(r.time)
       }catch{state.textContent='Dashboard unavailable'}
     }))
@@ -239,8 +244,12 @@ function select(){
   $('refresh').hidden=empty
   $('empty-fleet').hidden=!empty
   $('station').textContent=node?.name || ''
-  $('title').textContent=page
   $('mode').textContent=empty?'':fleet.nodes.length+(fleet.nodes.length===1?' repeater':' repeaters')
+  const names=Object.keys(pagesOf(node))
+  if(!names.includes(page))page='Overview'
+  if([...$('nav').children].map(b=>b.textContent).join('\n')!==names.join('\n'))
+    $('nav').replaceChildren(...names.map(name=>{const b=el('button',name);b.onclick=()=>{page=name;select()};return b}))
+  $('title').textContent=page
   for(const button of $('nav').children){
     button.disabled=empty
     button.setAttribute('aria-current',button.textContent===page?'page':'false')
@@ -274,10 +283,17 @@ function renderManager(){
   for(const n of fleet.nodes){
     const item=el('div',null,'row'),remove=el('button','Remove')
     remove.type='button';remove.setAttribute('aria-label','Remove '+n.name)
-    remove.onclick=()=>{if(window.confirm('Remove '+n.name+' from Relay Desk?')) changeFleet('DELETE','/api/repeaters/'+n.id)}
-    item.append(el('span',n.name),remove);list.append(item)
+    remove.onclick=()=>{if(window.confirm('Remove '+n.name+' from Relay Desk?')) changeFleet('DELETE','api/repeaters/'+n.id)}
+    item.append(el('span',n.name+(isMesh(n)?' · meshtasticd':'')),remove);list.append(item)
   }
   if(!list.children.length)list.append(el('p','No repeaters configured.','muted'))
+}
+function showKind(){
+  const mesh=$('repeater-kind').value==='meshtasticd',address=$('repeater-url')
+  $('repeater-url-label').textContent=mesh?'Host and port':'Repeater base URL'
+  address.type=mesh?'text':'url'
+  address.placeholder=mesh?'192.168.1.60:4403 or [fd00::60]:4403':'http://192.168.1.50:8000'
+  $('repeater-token-label').hidden=$('repeater-token').hidden=mesh
 }
 let saving=false
 async function changeFleet(method,url,body){
@@ -298,23 +314,26 @@ async function changeFleet(method,url,body){
 }
 async function init(){
   try{
-    fleet=await (await fetch('/api/fleet')).json()
+    fleet=await (await fetch('api/fleet')).json()
     $('manage').onclick=()=>{renderManager();$('manager-status').textContent='';$('manager').showModal()}
     $('empty-manage').onclick=$('manage').onclick
     $('dismiss').onclick=()=>$('manager').close()
     $('manager').addEventListener('close',()=>$('repeater-token').value='')
     $('add-form').onsubmit=e=>{
       e.preventDefault()
-      changeFleet('POST','/api/repeaters',{name:$('repeater-name').value,url:$('repeater-url').value,apiKey:$('repeater-token').value})
+      const mesh=$('repeater-kind').value==='meshtasticd'
+      changeFleet('POST','api/repeaters',{name:$('repeater-name').value,type:$('repeater-kind').value,url:$('repeater-url').value,apiKey:mesh?'':$('repeater-token').value})
     }
-    for(const name of Object.keys(fleet.pages)){const b=el('button',name);b.onclick=()=>{page=name;select()};$('nav').append(b)}
+    $('repeater-kind').onchange=showKind
+    $('add-form').addEventListener('reset',()=>setTimeout(showKind))
+    showKind()
     $('panel-jump').onchange=e=>{
       const heading=document.getElementById(e.target.value)
       e.target.selectedIndex=0
       if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'})}
     }
     const saved=new URLSearchParams(location.hash.slice(1))
-    if(Object.hasOwn(fleet.pages,saved.get('page')))page=saved.get('page')
+    if(Object.values(fleet.kinds||{openhop:fleet.pages}).some(pages=>Object.hasOwn(pages,saved.get('page'))))page=saved.get('page')
     $('node').onchange=select;$('refresh').onclick=()=>refresh();setFleet(fleet,saved.get('node'))
     setInterval(()=>{if(!document.hidden)refresh()},30000)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden && Date.now()-lastRefresh>30000)refresh()})
