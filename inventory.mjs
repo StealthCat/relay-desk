@@ -1,6 +1,7 @@
 import {mkdir, readFile, rename, writeFile, rm} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
+import {isIPv6} from 'node:net'
 
 export class InventoryError extends Error {
   constructor(status, message) { super(message); this.status = status }
@@ -10,19 +11,21 @@ function address(value) {
   let url
   try { url = new URL(value) } catch {}
   if (!url || !['http:', 'https:'].includes(url.protocol) || url.search || url.hash || url.username || url.password)
-    throw new InventoryError(400, 'Enter an HTTP or HTTPS base URL without credentials, a query, or a fragment.')
+    throw new InventoryError(400, 'Enter an HTTP or HTTPS base URL without credentials, a query, or a fragment. Put an IPv6 address in square brackets, such as http://[fd00::50]:8000.')
   return url.href.replace(/\/+$/, '')
 }
 
 // meshtasticd is reached by host and port. A bare host uses the default API port.
 function endpoint(value) {
-  const text = typeof value === 'string' ? value.trim().replace(/^(?:tcp|meshtastic):\/\//i, '').replace(/\/$/, '') : ''
+  let text = typeof value === 'string' ? value.trim().replace(/^(?:tcp|meshtastic):\/\//i, '').replace(/\/$/, '') : ''
+  // An IPv6 address without brackets is taken whole, because its last group cannot be told from a port.
+  if (isIPv6(text) && !text.includes('%')) text = '[' + text + ']'
   const match = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::(\d{1,5}))?$/i.exec(text)
   const port = match?.[2] === undefined ? 4403 : Number(match[2])
   let host
   try { host = new URL('http://' + match[1]).hostname } catch {}
   if (!host || port < 1 || port > 65535)
-    throw new InventoryError(400, 'Enter the meshtasticd host, optionally followed by a port, such as 192.168.1.60:4403.')
+    throw new InventoryError(400, 'Enter the meshtasticd host, optionally followed by a port, such as 192.168.1.60:4403 or [fd00::60]:4403.')
   return 'tcp://' + host + ':' + port
 }
 const isMeshtastic = item => /^meshtasticd?$/i.test(item?.type ?? '') || /^(?:tcp|meshtastic):\/\//i.test(item?.url ?? '')

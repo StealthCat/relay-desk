@@ -16,5 +16,9 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
+networks:
+  default:
+    enable_ipv6: ${RELAY_DESK_IPV6:-false}
+
 volumes:
   fleet-data:

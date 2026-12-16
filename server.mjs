@@ -135,8 +135,13 @@ export async function handleRequest(req,res){
   } catch(err) {if(err instanceof InventoryError)return send(err.status,{error:err.message});send(500,{error:'Dashboard request failed'})}
 }
 if(import.meta.main){
-  const server=http.createServer(handleRequest)
-  server.listen(Number(process.env.PORT || 8080),process.env.HOST || '127.0.0.1',()=>console.log('Listening on port '+server.address().port))
+  const server=http.createServer(handleRequest), port=Number(process.env.PORT || 8080), host=process.env.HOST || '127.0.0.1'
+  // HOST=:: serves IPv6 and IPv4 together. A host without IPv6 falls back to IPv4 instead of failing to start.
+  server.once('error',err=>{
+    if(host!=='::' || !['EAFNOSUPPORT','EADDRNOTAVAIL'].includes(err.code)) throw err
+    server.listen(port,'0.0.0.0')
+  })
+  server.listen(port,host,()=>console.log('Listening on port '+server.address().port))
   // Node ignores SIGTERM by default when it runs as PID 1 in a container.
   for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>{server.close(()=>process.exit(0));server.closeAllConnections()})
 }

@@ -116,6 +116,10 @@ test('a meshtasticd node is read over its TCP stream',{skip:process.env.SKIP_LOO
   assert.equal(added.status,201);assert.equal(added.data.nodes.at(-1).kind,'meshtastic')
   const {openInventory}=await import('../inventory.mjs')
   assert.equal((await openInventory([],process.env.OPENHOP_DATA)).nodes()[0].base,'tcp://[::1]:4403')
+  const v6=await openInventory([{type:'meshtasticd',url:'FD00::60'},{type:'meshtasticd',url:'[fd00::61]:14403'},{type:'meshtasticd',url:'tcp://2001:db8::1:4403'},{url:'http://[FD00::50]:8000/'}],join(dir,'v6'))
+  assert.deepEqual(v6.nodes().map(n=>n.base),['tcp://[fd00::60]:4403','tcp://[fd00::61]:14403','tcp://[2001:db8::1:4403]:4403','http://[fd00::50]:8000'])
+  await assert.rejects(v6.add({name:'Zone',type:'meshtasticd',url:'fe80::1%eth0'}),/host/)
+  await assert.rejects(v6.add({name:'Bare',url:'http://fd00::50:8000'}),/square brackets/)
 
   assert.equal((await call('DELETE',api+'/1')).status,200)
   for(let i=0;i<50 && !closed;i++) await new Promise(resolve=>setTimeout(resolve,20))

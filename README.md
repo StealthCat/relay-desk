@@ -33,7 +33,17 @@ Start the service, or apply changes after a `git pull`, with:
 docker compose up -d --build
 ```
 
+`RELAY_DESK_BIND_IP` also accepts an IPv6 address such as `::1` or `fd00::50`, opened as **http://[fd00::50]:8080**.
+
 Open **http://192.168.1.50:8080** for that example. With the default settings, open **http://127.0.0.1:8080**. The dashboard answers to IP addresses and `localhost`. To open it by a host name such as `relay.home.arpa`, list that name in `RELAY_DESK_HOSTNAMES` (comma-separated). Other names are refused, which protects the fleet controls and readings from DNS-rebinding pages. The local `.env` is ignored by Git. An empty inventory opens a blank dashboard. Choose **Manage repeaters** to add the first station. Requires Docker with Compose 2.24 or newer for the optional environment file.
+
+## IPv6
+
+The dashboard listens on IPv6 and IPv4 in the container, and both repeater URLs and meshtasticd addresses can be IPv6. Write a repeater URL with brackets, as in `http://[fd00::50]:8000`. A meshtasticd address may be `fd00::60` (port 4403) or `[fd00::60]:4403`. Link-local addresses with a zone, such as `fe80::1%eth0`, are not supported. Use a global or unique local address.
+
+Docker's default network gives the container no IPv6 address, so it cannot reach IPv6-only stations. To enable it, set `RELAY_DESK_IPV6=true` in `.env` and recreate the network with `docker compose down` followed by `docker compose up -d`. This needs IPv6 on the Docker host and Docker Engine 27 or newer. Stations with host names that resolve to both families need no change.
+
+For native installs, `HOST=::` listens on both families.
 
 ## Manage repeaters in the browser
 

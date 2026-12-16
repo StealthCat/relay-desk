@@ -292,7 +292,7 @@ function showKind(){
   const mesh=$('repeater-kind').value==='meshtasticd',address=$('repeater-url')
   $('repeater-url-label').textContent=mesh?'Host and port':'Repeater base URL'
   address.type=mesh?'text':'url'
-  address.placeholder=mesh?'192.168.1.60:4403':'http://192.168.1.50:8000'
+  address.placeholder=mesh?'192.168.1.60:4403 or [fd00::60]:4403':'http://192.168.1.50:8000'
   $('repeater-token-label').hidden=$('repeater-token').hidden=mesh
 }
 let saving=false
