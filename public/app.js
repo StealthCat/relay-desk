@@ -261,7 +261,7 @@ function select(){
   // Keep the selection in the address so a reload or bookmark returns to it.
   const hash=empty?'':'#'+new URLSearchParams({node:node.id,page})
   if(location.hash!==hash)history.replaceState(null,'',hash||location.pathname)
-  document.title=empty?'Relay Desk · openHop monitor':page+' · '+node.name+' · Relay Desk'
+  document.title=empty?'Relay Desk · mesh monitor':page+' · '+node.name+' · Relay Desk'
   if(empty){
     ++epoch
     busy=false
