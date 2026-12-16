@@ -2,5 +2,6 @@
 !server.mjs
 !inventory.mjs
 !catalog.mjs
+!meshtastic.mjs
 !public/
 !public/**
